@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", ui-serif, Georgia, serif;
+  
+  /* Pawcast Onboarding Fonts */
+  --font-paw-display: "Bricolage Grotesque", sans-serif;
+  --font-paw-body: "Be Vietnam Pro", sans-serif;
+  --font-paw-mono: "Martian Mono", monospace;
+
+  /* Existing App Colors */
+  --color-app-bg: #F7F4EE;
+  --color-app-surface: #FFFFFF;
+  --color-app-surface-hover: #F2EDE3;
+  --color-app-accent: #F0B429;
+  --color-app-text: #1D3D27;
+  --color-app-text-muted: #3D5A3E;
+  --color-brand-forest: #1D3D27;
+  --color-brand-gold: #F0B429;
+  --color-brand-forest-mid: #28512E;
+
+  /* Pawcast Brand Colors */
+  --color-brand-fetch: #FF6A3D;
+  --color-brand-park: #1FA463;
+  --color-brand-sun: #FFC24B;
+  --color-brand-ink: #2A1F18;
+  --color-brand-cream: #FCF3E8;
+  --color-brand-forest-paw: #12603A;
+  --color-brand-cream-sunk: #F4E8D8;
+  --color-brand-ink-60: rgba(42, 31, 24, 0.6);
+  --color-brand-ink-12: rgba(42, 31, 24, 0.12);
+  --color-brand-ember: #E04E22;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-app-bg);
+    color: var(--color-app-text);
+    font-family: var(--font-sans);
+    overscroll-behavior-y: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom utilities */
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 20px);
+  }
+  
+  /* Pawcast Sticker Utilities */
+  .sticker-outline {
+    border: 2.5px solid var(--color-brand-ink);
+  }
+  .sticker-shadow {
+    box-shadow: 0px 4px 0px var(--color-brand-ink);
+  }
+  .sticker-pressed {
+    box-shadow: 0px 1px 0px var(--color-brand-ink);
+    transform: translateY(3px);
+  }
+  .die-cut-edge {
+    box-shadow: 0 0 0 4px var(--color-brand-cream) inset, 0 0 0 6.5px var(--color-brand-ink) inset;
+  }
+}
+
