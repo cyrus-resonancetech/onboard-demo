@@ -8,12 +8,23 @@ type OnboardingStep = 'S0' | 'S1' | 'S2' | 'S3' | 'S4';
 
 interface OnboardingProps {
   onComplete: () => void;
+  /** Opens the Wrapped deck — the S5 sheet's "full story" action points at the loop. */
+  onOpenWrapped?: (period: string, source: string) => void;
 }
 
-export default function OnboardingFlow({ onComplete }: OnboardingProps) {
+export default function OnboardingFlow({ onComplete, onOpenWrapped }: OnboardingProps) {
   const [step, setStep] = useState<OnboardingStep>('S0');
   const [petName, setPetName] = useState('');
   const [petSpecies, setPetSpecies] = useState('dog');
+  /**
+   * The folder S2 chose, threaded to every stage that talks to the backend.
+   *
+   * Undefined means "whatever the server already has loaded", which is what the happy-path
+   * button does. A live demo picks a folder and every call downstream — list, scan, render —
+   * has to name that same one, or the scan screen shows one library and the montage is cut
+   * from another.
+   */
+  const [libraryDir, setLibraryDir] = useState<string | undefined>(undefined);
   
   useEffect(() => {
     // S0 - Launch check
@@ -41,7 +52,8 @@ export default function OnboardingFlow({ onComplete }: OnboardingProps) {
     setStep('S2');
   };
 
-  const handlePermissionGranted = (manualSet: boolean = false) => {
+  const handlePermissionGranted = (_manualSet: boolean = false, dir?: string) => {
+    if (dir) setLibraryDir(dir);
     setStep('S3');
   };
 
@@ -66,10 +78,16 @@ export default function OnboardingFlow({ onComplete }: OnboardingProps) {
         <S2Permission petName={petName} onContinue={handlePermissionGranted} onBack={() => setStep('S1')} />
       )}
       {step === 'S3' && (
-        <S3Scan petName={petName} onComplete={handleScanComplete} />
+        <S3Scan petName={petName} petSpecies={petSpecies} dir={libraryDir} onComplete={handleScanComplete} />
       )}
       {step === 'S4' && (
-        <S4Video petName={petName} onComplete={onComplete} />
+        <S4Video
+          petName={petName}
+          petSpecies={petSpecies}
+          dir={libraryDir}
+          onComplete={onComplete}
+          onSeeStory={() => onOpenWrapped?.('all', 'onboarding')}
+        />
       )}
     </div>
   );

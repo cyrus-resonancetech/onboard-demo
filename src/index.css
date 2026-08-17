@@ -4,9 +4,14 @@
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Playfair Display", ui-serif, Georgia, serif;
   
-  /* Pawcast Onboarding Fonts */
-  --font-paw-display: "Bricolage Grotesque", sans-serif;
-  --font-paw-body: "Be Vietnam Pro", sans-serif;
+  /* Pawcast design system faces: Fredoka is the display/heading voice (H4 and up), Rethink
+     Sans carries body and every control label. Be Vietnam Pro trails both as the Vietnamese
+     fallback — neither DS face covers U+1EA0–U+1EF1, and the browser substitutes per glyph,
+     so "Sữa" keeps its diacritics while the rest of the line stays on brand. The montage
+     renderer resolves the same three faces the same way (server/fonts.ts), which is what
+     keeps the video and the UI reading as one product. */
+  --font-paw-display: "Fredoka", "Be Vietnam Pro", sans-serif;
+  --font-paw-body: "Rethink Sans", "Be Vietnam Pro", sans-serif;
   --font-paw-mono: "Martian Mono", monospace;
 
   /* Existing App Colors */
@@ -33,6 +38,34 @@
   --color-brand-ember: #E04E22;
 }
 
+@keyframes paw-fade-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Wrapped deck: the auto-advance segment fill. */
+@keyframes wrapped-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+/* Wrapped deck: the sticker-slap card entry, and its reduced-motion stand-in. */
+@keyframes wrapped-slap {
+  0% { opacity: 0; transform: scale(0.92) rotate(-0.6deg); }
+  60% { opacity: 1; transform: scale(1.03) rotate(0.3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes wrapped-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.wrapped-enter-slap {
+  animation: wrapped-slap 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.wrapped-enter-fade {
+  animation: wrapped-fade 300ms ease both;
+}
+
 @layer base {
   body {
     background-color: var(--color-app-bg);
@@ -46,6 +79,11 @@
 
 /* Custom utilities */
 @layer utilities {
+  /* Year chips on the scan screen pop in one by one as the timeline is discovered. */
+  .animate-fade-in {
+    animation: paw-fade-in 400ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
@@ -68,6 +106,100 @@
     box-shadow: 0px 1px 0px var(--color-brand-ink);
     transform: translateY(3px);
   }
+  /*
+   * The onboarding page vocabulary.
+   *
+   * Every screen in the flow is the same shape — eyebrow, display headline, one line of
+   * lead, a piece of media on a card, one Fetch CTA and a quiet text link under it — so the
+   * shape is defined once here rather than re-typed as utility soup on each screen. The DS
+   * calls this a section header, and its rule is that a measure cap belongs on the text
+   * element it measures, in that element's own font.
+   */
+  .paw-eyebrow {
+    font-family: var(--font-paw-body);
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-brand-ink-60);
+  }
+  /* Fredoka is a heading voice, H4 and up — never below lead size. */
+  .paw-display {
+    font-family: var(--font-paw-display);
+    font-weight: 700;
+    font-size: clamp(30px, 8.5vw, 40px);
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+    color: var(--color-brand-ink);
+    max-width: 15ch;
+  }
+  .paw-lead {
+    font-family: var(--font-paw-body);
+    font-weight: 500;
+    font-size: 16px;
+    line-height: 1.45;
+    color: var(--color-brand-ink-60);
+    max-width: 34ch;
+  }
+  /* One oversized numeral per screen — the DS's Big Stat. */
+  .paw-bigstat {
+    font-family: var(--font-paw-display);
+    font-weight: 700;
+    font-size: clamp(64px, 20vw, 92px);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    color: var(--color-brand-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .paw-cta {
+    width: 100%;
+    padding: 16px 24px;
+    border-radius: 18px;
+    font-family: var(--font-paw-body);
+    font-weight: 800;
+    font-size: 17px;
+    background: var(--color-brand-fetch);
+    color: var(--color-brand-ink);
+    border: 2.5px solid var(--color-brand-ink);
+    box-shadow: 0px 4px 0px var(--color-brand-ink);
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .paw-cta:active:not(:disabled) {
+    box-shadow: 0px 1px 0px var(--color-brand-ink);
+    transform: translateY(3px);
+  }
+  .paw-cta:disabled {
+    opacity: 0.4;
+  }
+  /* The quiet action under a CTA. Colour + underline, never a second orange button. */
+  .paw-quiet {
+    font-family: var(--font-paw-body);
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--color-brand-ink-60);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  /* Media sits on a card with the sticker edge, never bleeding to the screen edge. */
+  .paw-card {
+    border-radius: 24px;
+    overflow: hidden;
+    border: 2.5px solid var(--color-brand-ink);
+    background: var(--color-brand-cream-sunk);
+  }
+  /* A cream chip with ink copy: the year markers, the duration, the date stamps. */
+  .paw-chip {
+    font-family: var(--font-paw-body);
+    font-weight: 800;
+    font-size: 13px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    background: var(--color-brand-cream);
+    color: var(--color-brand-ink);
+    border: 2px solid var(--color-brand-ink);
+  }
+
   .die-cut-edge {
     box-shadow: 0 0 0 4px var(--color-brand-cream) inset, 0 0 0 6.5px var(--color-brand-ink) inset;
   }

@@ -9,3 +9,6 @@ coverage/
 
 # Rendered montages: build output, sometimes megabytes each.
 server/out/
+
+# Decoded HEICs and thumbnails. Derived from the source folder and rebuilt on demand.
+server/cache/

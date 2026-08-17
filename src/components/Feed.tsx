@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { Heart, MessageCircle, Share2, BookOpen, Bell, ChevronLeft } from 'lucide-react';
+import WrappedMoments from './Wrapped/WrappedMoments';
 
-export default function Feed() {
+export default function Feed({ onOpenWrapped }: {
+  onOpenWrapped?: (period: string, source: string) => void;
+}) {
   const [segment, setSegment] = useState<'my_pets' | 'circle'>('my_pets');
 
   const feedItems = [
@@ -81,6 +84,14 @@ export default function Feed() {
 
   return (
     <div className="relative h-full w-full bg-black flex flex-col">
+      {/* Wrapped loop: the recap banner (when a trigger fired) and the one-time gotcha ask. */}
+      {onOpenWrapped && (
+        <WrappedMoments
+          petName={localStorage.getItem('petName') ?? 'your pet'}
+          onOpenWrapped={onOpenWrapped}
+        />
+      )}
+
       {/* Top Header */}
       <div className="absolute top-0 left-0 right-0 flex flex-col px-4 pt-12 pb-4 bg-gradient-to-b from-black/60 to-transparent z-20 pointer-events-none">
         

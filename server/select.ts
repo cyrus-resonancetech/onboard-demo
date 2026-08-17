@@ -37,6 +37,14 @@ export interface Candidate {
   petDetected: boolean;
   /** For videos: per-second sampled scores, used to pick which second to cut. */
   frameScores?: number[];
+  /**
+   * The file this came from, when several candidates are slices of one recording.
+   *
+   * Absent for anything that is its own source. Present, it is what stops a two-minute video
+   * donating its every segment to the cut and playing as one long uninterrupted block in the
+   * middle of a montage that is supposed to be moving through years.
+   */
+  sourceId?: string;
 }
 
 export interface SelectionLimits {
@@ -46,9 +54,31 @@ export interface SelectionLimits {
   maxClips: number;
   /** Per calendar month, at most this many clips, so one big Saturday cannot dominate. */
   perMonth: number;
+  /**
+   * Clips that must be video, if the library holds that many usable ones.
+   *
+   * A quota rather than a scoring nudge, because scoring cannot win this argument. Every
+   * synthetic detector field here is a constant, so `score` separates candidates almost
+   * entirely on sharpness — and a frame pulled from motion is *always* softer than a still.
+   * In a library of 2,068 photos and 3 videos the footage loses every comparison and the
+   * "montage" is a slideshow. Reserving slots is the only thing that actually guarantees
+   * movement in a video that is supposed to be one.
+   */
+  minVideos: number;
+  /**
+   * Segments any single recording may contribute.
+   *
+   * The quota fills itself best-first, and the best segments of a two-minute clip are all in
+   * that same two-minute clip — so without this the montage played four consecutive slices
+   * of one afternoon while a different video, from a different season, was dropped entirely.
+   * Spreading across sources is the same instinct as spreading across months.
+   */
+  maxPerSource: number;
 }
 
-export const DEFAULT_LIMITS: SelectionLimits = { minClips: 8, maxClips: 20, perMonth: 2 };
+export const DEFAULT_LIMITS: SelectionLimits = {
+  minClips: 8, maxClips: 20, perMonth: 2, minVideos: 2, maxPerSource: 2,
+};
 
 // ---------------------------------------------------------------------------
 // Hard rejects
@@ -149,6 +179,8 @@ export interface Selection {
   rejected: Record<RejectReason, number>;
   /** Distinct months represented, which is what makes the montage feel like a life. */
   monthsCovered: number;
+  /** How many of `clips` are video, and how many the library could have supplied. */
+  videos: { chosen: number; available: number };
 }
 
 /**
@@ -190,8 +222,30 @@ export function selectClips(
     else byMonth.set(key, [c]);
   }
 
+  /**
+   * Segments taken per recording, enforced from here on.
+   *
+   * It has to bind on the month spread and not just the video quota: mined segments share a
+   * month by construction (they are minutes apart), so a `perMonth` of three was free to
+   * fill itself with three slices of the same afternoon before the quota had any say — which
+   * is exactly what it did. For a photo the source is its own id, so the cap never binds.
+   */
+  const perSource = new Map<string, number>();
+  const sourceOf = (c: Candidate) => c.sourceId ?? c.id;
+  const roomFor = (c: Candidate) => (perSource.get(sourceOf(c)) ?? 0) < limits.maxPerSource;
+  const claim = (c: Candidate) => perSource.set(sourceOf(c), (perSource.get(sourceOf(c)) ?? 0) + 1);
+
   const spread: Candidate[] = [];
-  for (const bucket of byMonth.values()) spread.push(...bucket.slice(0, limits.perMonth));
+  for (const bucket of byMonth.values()) {
+    let taken = 0;
+    for (const c of bucket) {
+      if (taken >= limits.perMonth) break;
+      if (!roomFor(c)) continue;
+      spread.push(c);
+      claim(c);
+      taken += 1;
+    }
+  }
 
   // If month spreading left us short of a watchable video, top up with the next best
   // remaining candidates. A thin month is a worse problem than a repeated month.
@@ -199,15 +253,45 @@ export function selectClips(
     const taken = new Set(spread.map((c) => c.id));
     for (const c of deduped) {
       if (spread.length >= limits.minClips) break;
-      if (!taken.has(c.id)) spread.push(c);
+      if (taken.has(c.id) || !roomFor(c)) continue;
+      spread.push(c);
+      claim(c);
     }
   }
 
-  // Trim to the ceiling by dropping the weakest, then lay out in capture order.
-  const capped = spread
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, limits.maxClips)
-    .sort((a, b) => a.capturedAt - b.capturedAt);
+  // Trim to the ceiling by dropping the weakest.
+  const capped = spread.sort((a, b) => score(b) - score(a)).slice(0, limits.maxClips);
+
+  // Then honour the video quota, which the sort above has almost certainly just violated.
+  // Footage is swapped in for the weakest photos rather than appended, so the montage keeps
+  // its length; the swap runs best-video-first so a quota of two takes the two best.
+  const availableVideos = deduped.filter((c) => c.kind === "video");
+  const want = Math.min(limits.minVideos, availableVideos.length, limits.maxClips);
+  const inCut = new Set(capped.map((c) => c.id));
+  const missing = availableVideos.filter((v) => !inCut.has(v.id));
+
+  // The trim above may have dropped candidates the spread had claimed, so the per-source
+  // tally is rebuilt from what actually survived rather than carried over.
+  perSource.clear();
+  for (const c of capped) claim(c);
+
+  let held = capped.filter((c) => c.kind === "video").length;
+  for (const video of missing) {
+    if (held >= want) break;
+    if (!roomFor(video)) continue;
+    // Drop the weakest photo, never another video.
+    let weakest = -1;
+    for (let i = 0; i < capped.length; i++) {
+      if (capped[i].kind !== "photo") continue;
+      if (weakest < 0 || score(capped[i]) < score(capped[weakest])) weakest = i;
+    }
+    if (weakest < 0) break; // an all-video cut already; nothing to trade
+    capped[weakest] = video;
+    claim(video);
+    held += 1;
+  }
+
+  capped.sort((a, b) => a.capturedAt - b.capturedAt);
 
   const bookends =
     capped.length >= 2
@@ -219,6 +303,7 @@ export function selectClips(
     bookends,
     rejected,
     monthsCovered: new Set(capped.map((c) => monthKey(c.capturedAt))).size,
+    videos: { chosen: held, available: availableVideos.length },
   };
 }
 
